@@ -3,6 +3,7 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useLocation,
   useRouter,
   HeadContent,
   Scripts,
@@ -12,6 +13,12 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { SiteDataProvider, useSite } from "../lib/site-store";
+import { resolveImage } from "../lib/images";
+import { ToastProvider } from "../components/site/Toast";
+import { Header } from "../components/site/Header";
+import { Footer } from "../components/site/Footer";
+import { FloatingButtons } from "../components/site/FloatingButtons";
 
 function NotFoundComponent() {
   return (
@@ -75,27 +82,38 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
+    // Each content route sets its own head(). Never add og:image or twitter:image here.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "VITAL LUBRICANTS PVT LTD | Lubricants & Petroleum Products Wholesale" },
+      {
+        name: "description",
+        content:
+          "Wholesale lubricants and petroleum products supplier in Bhiwandi, Thane, Maharashtra.",
+      },
+      { name: "author", content: "VITAL LUBRICANTS PVT LTD" },
+      { property: "og:title", content: "VITAL LUBRICANTS PVT LTD" },
+      {
+        property: "og:description",
+        content:
+          "Wholesale lubricants and petroleum products supplier in Bhiwandi, Thane, Maharashtra.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -123,8 +141,44 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <SiteDataProvider>
+        <ToastProvider>
+          <SiteFrame />
+        </ToastProvider>
+      </SiteDataProvider>
     </QueryClientProvider>
+  );
+}
+
+/** Public pages get the header, footer and floating contact buttons; admin pages do not. */
+function SiteFrame() {
+  const { pathname } = useLocation();
+  const { data, ready } = useSite();
+  const isAdmin = pathname.startsWith("/admin");
+
+  // The admin can replace the browser tab icon.
+  useEffect(() => {
+    if (!ready || !data.settings.favicon) return;
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) return;
+    const previous = { href: link.href, type: link.type };
+    link.removeAttribute("type");
+    link.href = resolveImage(data.settings.favicon);
+    return () => {
+      link.href = previous.href;
+      if (previous.type) link.type = previous.type;
+    };
+  }, [ready, data.settings.favicon]);
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      {isAdmin ? null : <Header />}
+      <main key={pathname} className="animate-page-in flex-1">
+        {/* Required: nested routes render here. */}
+        <Outlet />
+      </main>
+      {isAdmin ? null : <Footer />}
+      {isAdmin ? null : <FloatingButtons />}
+    </div>
   );
 }
